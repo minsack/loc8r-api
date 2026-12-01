@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const Loc = mongoose.model('Location');
+const User = mongoose.model('User');
 
 const doSetAverageRating = async (location) => {
     if (location.reviews && location.reviews.length > 0) {
@@ -29,12 +30,12 @@ const updateAverageRating = async (locationId) => {
     }
 };
 
-const doAddReview = async (req, res, location) => {
+const doAddReview = async (req, res, location, author) => {
     if (!location) {
         return res.status(404).json({ "message": "Location not found" });
     }
 
-    const { author, rating, reviewText } = req.body;
+    const { rating, reviewText } = req.body;
     location.reviews.push({ author, rating, reviewText });
 
     try {
@@ -47,7 +48,29 @@ const doAddReview = async (req, res, location) => {
     }
 };
 
+const getAuthor = async (req, res) => {
+    if (!req.auth || !req.auth.email) {
+        res.status(404).json({ "message": "User not found" });
+        return null;
+    }
+    try {
+        const user = await User.findOne({ email: req.auth.email }).exec();
+        if (!user) {
+            res.status(404).json({ "message": "User not found" });
+            return null;
+        }
+        return user.name;
+    } catch (err) {
+        res.status(404).json(err);
+        return null;
+    }
+};
+
 const reviewsCreate = async (req, res) => {
+    const userName = await getAuthor(req, res);
+    if (!userName) {
+        return;
+    }
     const locationId = req.params.locationid;
     if (!locationId) {
         return res.status(404).json({ "message": "Location not found" });
@@ -56,7 +79,7 @@ const reviewsCreate = async (req, res) => {
     try {
         const location = await Loc.findById(locationId).select('reviews').exec();
         if (location) {
-            await doAddReview(req, res, location);
+            await doAddReview(req, res, location, userName);
         } else {
             return res.status(404).json({ "message": "Location not found" });
         }

@@ -74,6 +74,8 @@ process.on('SIGTERM', () => {
     });
 });
 
+// by 2026810086 강민지
 connect();
 
 require('./locations');
+require('./users');
